@@ -1,5 +1,5 @@
 ---
-title: Retro Player
+title: MP3 Player
 emoji: 🎵
 colorFrom: gray
 colorTo: pink
@@ -7,33 +7,32 @@ sdk: static
 pinned: false
 license: mit
 language:
-  - fr
-  - en
+- fr
+- en
 tags:
-  - audio
-  - audio-player
-  - music-player
-  - playlist
-  - music
-  - web-audio
-  - retro
-  - ipod
-  - vintage
-  - nostalgia
-  - pixel-art
-  - drag-and-drop
-  - music-tools
-  - vanilla-js
-  - html
-  - css
-  - browser-only
-  - no-server
-  - serverless
-  - no-dependencies
-  - creative-tools
-  - multilingual
-  - french
-  - english
+- audio
+- audio-player
+- music-player
+- playlist
+- music
+- web-audio
+- mp3player 
+- ipod
+- vintage
+- nostalgia
+- pixel-art
+- drag-and-drop
+- music-tools
+- vanilla-js
+- html
+- browser-only
+- no-server
+- serverless
+- no-dependencies
+- creative-tools
+- multilingual
+- french
+- english
 short_description: Retro iPod audio player — playlist, drag & drop, browser
 ---
 
