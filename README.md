@@ -41,6 +41,7 @@ short_description: Retro iPod audio player — playlist, drag & drop, browser
 [![HF Space](https://img.shields.io/badge/🤗%20Space-Retro--Player-pink)](https://huggingface.co/spaces/ArtelTaleb/retro-player)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://opensource.org/licenses/MIT)
 [![Vanilla JS](https://img.shields.io/badge/Vanilla-JS-yellow)](https://developer.mozilla.org/en-US/docs/Web/JavaScript)
+[![Buy Me A Coffee](https://img.shields.io/badge/Buy%20Me%20A%20Coffee-☕-yellow)](https://buymeacoffee.com/artel3d)
 
 ---
 
