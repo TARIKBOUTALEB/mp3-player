@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Retro iPod Player</title>
+<title>MP3 Player</title>
 <style>
   /* ─── FONTS & CSS RESET ──────────────────────────────────────────────────────── */
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
@@ -278,7 +278,7 @@
       
       <!-- Drop overlay (visible quand drag sur iPod body) -->
       <div class="screen-overlay" id="overlay" onclick="document.getElementById('file-input').click()">
-        <h2>RETRO PLAYER</h2>
+        <h2>MP3 PLAYER</h2>
         <p>Click Center Button<br>or Drop Audio</p>
       </div>
       <input type="file" id="file-input" accept="audio/*" multiple onchange="importFiles(event)">
