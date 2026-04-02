@@ -3,6 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- Required for ffmpeg.wasm SharedArrayBuffer support on static hosting -->
+<script src="https://cdn.jsdelivr.net/npm/coi-serviceworker@0.1.7/coi-serviceworker.min.js"></script>
 <title>MP3 Player</title>
 <style>
   /* ─── FONTS & CSS RESET ──────────────────────────────────────────────────────── */
@@ -266,6 +268,143 @@
   .z-left { left: 0; top: 50%; transform: translateY(-50%); }
   .z-right { right: 0; top: 50%; transform: translateY(-50%); }
 
+  /* ─── MOBILE CONTROLS (desktop: hidden) ─────────────────────────────────────── */
+  .mobile-controls { display: none; width: 100%; }
+  .mobile-main-btns {
+    display: flex;
+    justify-content: space-around;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  .m-btn {
+    min-width: 48px; min-height: 48px;
+    background: #000; color: #fff;
+    border: none; border-radius: 12px;
+    font-size: 22px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: transform 0.1s;
+  }
+  .m-btn:active { transform: scale(0.92); }
+  .m-btn-play {
+    min-width: 60px; min-height: 60px;
+    border-radius: 50%; font-size: 26px;
+  }
+  .mobile-secondary-btns {
+    display: flex;
+    justify-content: space-around;
+  }
+  .m-btn-sm {
+    min-width: 48px; min-height: 40px;
+    background: #eee; color: #000;
+    border: none; border-radius: 10px; font-size: 16px;
+    font-family: 'VT323', monospace; letter-spacing: 1px;
+  }
+  .m-btn-sm:active { transform: scale(0.92); }
+
+  /* ─── PLAYLIST DRAWER TAB (desktop: hidden) ──────────────────────────────────── */
+  .playlist-drawer-tab {
+    display: none;
+    width: 100%;
+    background: #eee;
+    border-top: 1px solid #ccc;
+    border-bottom: 1px solid #ccc;
+    padding: 8px;
+    text-align: center;
+    font-family: 'VT323', monospace;
+    font-size: 18px;
+    font-weight: bold;
+    letter-spacing: 1px;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  /* ─── PLAYLIST DRAWER ────────────────────────────────────────────────────────── */
+  .playlist-drawer {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 300;
+    pointer-events: none;
+  }
+  .playlist-drawer.open { pointer-events: all; }
+  .drawer-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(0,0,0,0.4);
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .playlist-drawer.open .drawer-overlay { opacity: 1; }
+  .drawer-panel {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 70vh;
+    background: #000;
+    border-radius: 12px 12px 0 0;
+    padding: 6px;
+    transform: translateY(100%);
+    transition: transform 0.3s ease;
+    display: flex;
+    flex-direction: column;
+  }
+  .playlist-drawer.open .drawer-panel { transform: translateY(0); }
+  .drawer-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 4px 8px 6px;
+    font-family: 'VT323', monospace;
+    font-size: 18px;
+    color: #fff;
+    border-bottom: 1px solid #333;
+    margin-bottom: 6px;
+    cursor: pointer;
+  }
+  .playlist-lcd {
+    flex: 1;
+    background: #e8e8e8;
+    border-radius: 4px;
+    overflow-y: auto;
+    font-family: 'VT323', monospace;
+    font-size: 18px;
+    position: relative;
+  }
+  .playlist-lcd::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(rgba(0,0,0,0.03) 50%, transparent 50%);
+    background-size: 100% 4px;
+    pointer-events: none;
+    z-index: 10;
+  }
+
+  /* ─── MOBILE RESPONSIVE ──────────────────────────────────────────────────────── */
+  @media (max-width: 480px) {
+    body { align-items: flex-start; background: #fff; }
+
+    .ipod-body {
+      width: 100%;
+      min-height: 100vh;
+      border-radius: 0;
+      padding: 12px 12px 0;
+      box-shadow: none;
+      background: #fff;
+    }
+
+    .screen-bezel {
+      height: 210px;
+      margin-bottom: 16px;
+    }
+
+    .wheel-container { display: none; }
+    .drop-overlay { display: none !important; }
+
+    .mobile-controls { display: block; padding: 0 8px; }
+    .playlist-drawer-tab { display: block; margin-top: 12px; }
+    .playlist-drawer { display: block; }
+  }
+
 </style>
 </head>
 <body>
@@ -281,7 +420,7 @@
         <h2>MP3 PLAYER</h2>
         <p>Click Center Button<br>or Drop Audio</p>
       </div>
-      <input type="file" id="file-input" accept="audio/*" multiple onchange="importFiles(event)">
+      <input type="file" id="file-input" accept="audio/*,video/*" multiple onchange="importFiles(event)">
 
       <!-- Status bar -->
       <div class="status-bar">
@@ -318,6 +457,24 @@
     </div>
   </div>
 
+  <!-- MOBILE CONTROLS (hidden on desktop via CSS) -->
+  <div class="mobile-controls" id="mobile-controls">
+    <div class="mobile-main-btns">
+      <button class="m-btn" onclick="prevTrack()" aria-label="Précédent">⏮</button>
+      <button class="m-btn m-btn-play" id="m-play-btn" onclick="togglePlay()" aria-label="Lecture/Pause">▶</button>
+      <button class="m-btn" onclick="nextTrack()" aria-label="Suivant">⏭</button>
+    </div>
+    <div class="mobile-secondary-btns">
+      <button class="m-btn m-btn-sm" onclick="toggleShuffle()" aria-label="Shuffle">⇄</button>
+      <button class="m-btn m-btn-sm" onclick="document.getElementById('file-input').click()" aria-label="Ajouter">+ADD</button>
+    </div>
+  </div>
+
+  <!-- PLAYLIST DRAWER TAB (hidden on desktop via CSS) -->
+  <div class="playlist-drawer-tab" id="drawer-tab" onclick="toggleDrawer()">
+    ▲ PLAYLIST · <span id="drawer-count">0</span> PISTES
+  </div>
+
   <!-- CLICK WHEEL -->
   <div class="wheel-container">
     <span class="wheel-label w-top">MENU</span>
@@ -339,9 +496,21 @@
     <div style="font-size:18px;margin-top:8px;">+ ajouter à la playlist</div>
   </div>
 
+  <!-- PLAYLIST DRAWER (mobile only, fixed position) -->
+  <div class="playlist-drawer" id="playlist-drawer">
+    <div class="drawer-overlay" onclick="toggleDrawer()"></div>
+    <div class="drawer-panel">
+      <div class="drawer-header" onclick="toggleDrawer()">
+        <span>PLAYLIST</span>
+        <span>▼ FERMER</span>
+      </div>
+      <div class="playlist-lcd" id="playlist-lcd"></div>
+    </div>
+  </div>
+
 </div>
 
-<script>
+<script type="module">
   // ─── STATE ────────────────────────────────────────────────────────────────────
   const state = {
     tracks: [],          // [{ name, artist, title, buffer }]
@@ -357,6 +526,65 @@
   let startTime = 0;
   let pauseOffset = 0;
   let animFrame = null;
+
+  // ─── FFMPEG ───────────────────────────────────────────────────────────────────
+  let ffmpegInstance = null;
+  let ffmpegLoading = false;
+
+  async function getFFmpeg() {
+    if (ffmpegInstance) return ffmpegInstance;
+    if (ffmpegLoading) {
+      // Attendre que le chargement en cours se termine
+      while (ffmpegLoading) await new Promise(r => setTimeout(r, 100));
+      return ffmpegInstance;
+    }
+    ffmpegLoading = true;
+    showLcdMessage('LOADING FFMPEG...');
+    try {
+      const { FFmpeg } = await import('https://unpkg.com/@ffmpeg/ffmpeg@0.12.10/dist/esm/index.js');
+      const { toBlobURL } = await import('https://unpkg.com/@ffmpeg/util@0.12.1/dist/esm/index.js');
+      const ffmpeg = new FFmpeg();
+      const baseURL = 'https://unpkg.com/@ffmpeg/core@0.12.6/dist/esm';
+      ffmpeg.on('progress', ({ progress }) => {
+        showLcdMessage('LOADING... ' + Math.round(progress * 100) + '%');
+      });
+      await ffmpeg.load({
+        coreURL: await toBlobURL(`${baseURL}/ffmpeg-core.js`, 'text/javascript'),
+        wasmURL: await toBlobURL(`${baseURL}/ffmpeg-core.wasm`, 'application/wasm'),
+      });
+      ffmpegInstance = ffmpeg;
+    } finally {
+      ffmpegLoading = false;
+    }
+    if (!ffmpegInstance) throw new Error('FFmpeg failed to load');
+    return ffmpegInstance;
+  }
+
+  async function transcodeToArrayBuffer(file) {
+    const { fetchFile } = await import('https://unpkg.com/@ffmpeg/util@0.12.1/dist/esm/index.js');
+    const ffmpeg = await getFFmpeg();
+    const ext = (file.name.match(/\.[^.]+$/) || ['.bin'])[0];
+    const inputName = 'input' + ext;
+    const disposeProgress = ffmpeg.on('progress', ({ progress }) => {
+      showLcdMessage('DECODING... ' + Math.round(progress * 100) + '%');
+    });
+    await ffmpeg.writeFile(inputName, await fetchFile(file));
+    let data;
+    try {
+      await ffmpeg.exec(['-i', inputName, '-vn', '-ar', '44100', '-ac', '2', '-f', 'wav', 'output.wav']);
+      data = await ffmpeg.readFile('output.wav');
+    } finally {
+      disposeProgress();
+      try { await ffmpeg.deleteFile(inputName); } catch (_) {}
+      try { await ffmpeg.deleteFile('output.wav'); } catch (_) {}
+    }
+    return data.buffer;
+  }
+
+  function showLcdMessage(msg) {
+    document.getElementById('np-title').textContent = msg;
+    document.getElementById('np-artist').textContent = '';
+  }
 
   // ─── UTILITAIRES ──────────────────────────────────────────────────────────────
   function parseName(filename) {
@@ -386,14 +614,37 @@
   async function addTracksToPlaylist(files) {
     if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     for (const file of files) {
-      const arrayBuffer = await file.arrayBuffer();
-      const buffer = await audioCtx.decodeAudioData(arrayBuffer);
+      showLcdMessage('READING: ' + file.name.slice(0, 20));
+      let arrayBuffer;
+      try {
+        // Couche 1 : essai natif
+        arrayBuffer = await file.arrayBuffer();
+        await audioCtx.decodeAudioData(arrayBuffer.slice(0)); // slice pour ne pas consommer le buffer
+        arrayBuffer = await file.arrayBuffer(); // re-lire proprement
+      } catch (_) {
+        // Couche 2 : fallback ffmpeg.wasm
+        try {
+          arrayBuffer = await transcodeToArrayBuffer(file);
+        } catch (err) {
+          console.error('Cannot decode:', file.name, err);
+          showLcdMessage('ERROR: ' + file.name.slice(0, 18));
+          await new Promise(r => setTimeout(r, 1500));
+          continue;
+        }
+      }
+      let buffer;
+      try {
+        buffer = await audioCtx.decodeAudioData(arrayBuffer);
+      } catch (err) {
+        console.error('decodeAudioData failed after transcode:', file.name, err);
+        continue;
+      }
       const { artist, title } = parseName(file.name);
       state.tracks.push({ name: file.name, artist, title, buffer });
     }
     document.getElementById('overlay').style.display = 'none';
     renderPlaylist();
-    if (state.currentIndex === -1) { loadTrack(0); audioPlay(); }
+    if (state.currentIndex === -1 && state.tracks.length > 0) { loadTrack(0); audioPlay(); }
     if (state.shuffle) state.shuffleOrder = buildShuffleOrder();
   }
 
@@ -426,6 +677,8 @@
     startTime = audioCtx.currentTime - pauseOffset;
     sourceNode.start(0, pauseOffset);
     state.isPlaying = true;
+    const mb = document.getElementById('m-play-btn');
+    if (mb) mb.textContent = '⏸';
     sourceNode.onended = onTrackEnded;
     tickProgress();
   }
@@ -438,6 +691,8 @@
       try { sourceNode.stop(); } catch(e){}
     }
     state.isPlaying = false;
+    const mb = document.getElementById('m-play-btn');
+    if (mb) mb.textContent = '▶';
     cancelAnimationFrame(animFrame);
   }
 
@@ -447,6 +702,8 @@
       try { sourceNode.stop(); } catch(e){}
     }
     state.isPlaying = false;
+    const mb = document.getElementById('m-play-btn');
+    if (mb) mb.textContent = '▶';
     pauseOffset = 0;
     cancelAnimationFrame(animFrame);
     document.getElementById('progress-fill').style.width = '0%';
@@ -507,30 +764,44 @@
 
   // ─── UI ───────────────────────────────────────────────────────────────────────
   function renderPlaylist() {
-    const el = document.getElementById('playlist');
-    el.innerHTML = '';
-    state.tracks.forEach((t, i) => {
-      const row = document.createElement('div');
-      row.className = 'pl-item' + (i === state.currentIndex ? ' active' : '');
-      const idx = document.createElement('span');
-      idx.className = 'pl-index';
-      idx.textContent = String(i + 1).padStart(2, '0');
-      const nm = document.createElement('span');
-      nm.className = 'pl-name';
-      nm.textContent = (t.title || t.name) + (t.artist ? ' — ' + t.artist : '');
-      row.appendChild(idx);
-      row.appendChild(nm);
-      row.onclick = () => { loadTrack(i); audioPlay(); };
-      el.appendChild(row);
+    const buildItems = (container, onClickFn) => {
+      container.innerHTML = '';
+      state.tracks.forEach((t, i) => {
+        const row = document.createElement('div');
+        row.className = 'pl-item' + (i === state.currentIndex ? ' active' : '');
+        const idx = document.createElement('span');
+        idx.className = 'pl-index';
+        idx.textContent = String(i + 1).padStart(2, '0');
+        const nm = document.createElement('span');
+        nm.className = 'pl-name';
+        nm.textContent = (t.title || t.name) + (t.artist ? ' — ' + t.artist : '');
+        row.appendChild(idx);
+        row.appendChild(nm);
+        row.onclick = () => onClickFn(i);
+        container.appendChild(row);
+      });
+      const active = container.querySelector('.active');
+      if (active) active.scrollIntoView({ block: 'nearest' });
+    };
+
+    // Desktop playlist (inside screen)
+    buildItems(document.getElementById('playlist'), (i) => {
+      loadTrack(i); audioPlay();
     });
 
-    // Scroll la piste active dans la vue
-    const active = el.querySelector('.active');
-    if (active) active.scrollIntoView({ block: 'nearest' });
+    // Mobile drawer playlist
+    buildItems(document.getElementById('playlist-lcd'), (i) => {
+      toggleDrawer();
+      loadTrack(i); audioPlay();
+    });
+
+    // Drawer tab counter
+    const count = state.tracks.length;
+    document.getElementById('drawer-count').textContent = count;
 
     // Footer count
     document.getElementById('footer-count').textContent =
-      state.tracks.length ? `${state.currentIndex + 1} / ${state.tracks.length}` : '0 / 0';
+      count ? `${state.currentIndex + 1} / ${count}` : '0 / 0';
   }
 
   function updateNowPlaying() {
@@ -592,7 +863,7 @@
   ipodBody.addEventListener('drop', async (e) => {
     e.preventDefault();
     dropOverlay.classList.remove('active');
-    const files = Array.from(e.dataTransfer.files).filter(f => f.type.startsWith('audio/'));
+    const files = Array.from(e.dataTransfer.files);
     if (!files.length) return;
     await addTracksToPlaylist(files);
   });
@@ -621,6 +892,20 @@
     }
     document.getElementById('shuffle-icon').textContent = state.shuffle ? '⇄' : '';
   }
+
+  // ─── DRAWER ───────────────────────────────────────────────────────────────────
+  function toggleDrawer() {
+    const drawer = document.getElementById('playlist-drawer');
+    drawer.classList.toggle('open');
+  }
+
+  // ─── EXPOSE FUNCTIONS TO HTML onclick HANDLERS ───────────────────────────────
+  window.toggleDrawer = toggleDrawer;
+  window.toggleShuffle = toggleShuffle;
+  window.togglePlay = togglePlay;
+  window.prevTrack = prevTrack;
+  window.nextTrack = nextTrack;
+  window.importFiles = importFiles;
 
 </script>
 </body>
