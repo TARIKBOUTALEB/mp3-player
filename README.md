@@ -33,7 +33,7 @@ tags:
 - multilingual
 - french
 - english
-short_description: Retro iPod audio player — playlist, drag & drop, browser
+short_description: MP3 audio player — playlist, drag & drop, browser
 ---
 
 # 🎵 Retro Player
