@@ -4,7 +4,7 @@ emoji: 🎵
 colorFrom: gray
 colorTo: pink
 sdk: static
-pinned: false
+pinned: true
 license: mit
 language:
 - fr
@@ -16,7 +16,7 @@ tags:
 - playlist
 - music
 - web-audio
-- mp3player 
+- mp3player
 - ipod
 - vintage
 - nostalgia
